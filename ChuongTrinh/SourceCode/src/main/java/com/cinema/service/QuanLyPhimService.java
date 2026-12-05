@@ -8,6 +8,8 @@ import com.cinema.repository.PhimRepository;
 import com.cinema.util.ThoiGian;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,14 +43,19 @@ public class QuanLyPhimService {
 
     @Transactional
     public void them(PhimForm form) {
-        if (!phim.themPhim(chuyenForm(form.maPhim(), form, TrangThaiPhim.SAP_CHIEU))) {
-            throw new NghiepVuException(HttpStatus.CONFLICT, "Không thêm được phim");
+        Phim duLieu = chuyenForm(form.maPhim(), form, TrangThaiPhim.SAP_CHIEU);
+        // Các lỗi nghiệp vụ được themPhim báo bằng NghiepVuException.
+        phim.themPhim(duLieu);
+        try {
+            repository.them(duLieu);
+        } catch (DuplicateKeyException e) {
+            throw new NghiepVuException(HttpStatus.CONFLICT, "Mã phim đã tồn tại");
         }
     }
 
     @Transactional
     public void sua(String maPhim, PhimForm form) {
-        phim.suaPhim(chuyenForm(maPhim, form, docTrangThai(form.trangThai())));
+        luuChinhSua(chuyenForm(maPhim, form, docTrangThai(form.trangThai())));
     }
 
     @Transactional
@@ -56,13 +63,23 @@ public class QuanLyPhimService {
         Phim hienTai = repository.khoaTheoMa(maPhim);
         if (hienTai == null) throw new NghiepVuException(HttpStatus.NOT_FOUND, "Phim không còn tồn tại");
         hienTai.setTrangThai(TrangThaiPhim.NGUNG_CHIEU);
-        phim.suaPhim(hienTai);
+        luuChinhSua(hienTai);
+    }
+
+    private void luuChinhSua(Phim duLieu) {
+        phim.suaPhim(duLieu);
+        repository.sua(duLieu);
     }
 
     @Transactional
     public void xoa(String maPhim) {
-        if (!phim.xoaPhim(maPhim)) {
-            throw new NghiepVuException(HttpStatus.NOT_FOUND, "Phim không còn tồn tại");
+        phim.xoaPhim(maPhim);
+        try {
+            if (repository.xoa(maPhim) == 0) {
+                throw new NghiepVuException(HttpStatus.NOT_FOUND, "Phim không còn tồn tại");
+            }
+        } catch (DataIntegrityViolationException e) {
+            throw new NghiepVuException(HttpStatus.CONFLICT, "Phim đang được tham chiếu, không thể xóa.");
         }
     }
 

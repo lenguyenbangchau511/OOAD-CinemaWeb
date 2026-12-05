@@ -10,8 +10,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import java.time.LocalDate;
 
@@ -69,11 +67,7 @@ public class Phim {
         phim.trangThai = TrangThaiPhim.SAP_CHIEU;
         phim.kiemTraDuLieu();
         kiemTraTrung(phim, null);
-        try {
-            return repository.them(phim) == 1;
-        } catch (DuplicateKeyException e) {
-            throw new NghiepVuException(HttpStatus.CONFLICT, "Mã phim đã tồn tại");
-        }
+        return true;
     }
 
     public boolean suaPhim(Phim phim) {
@@ -83,7 +77,6 @@ public class Phim {
         kiemTraTrung(phim, phim.maPhim);
         int chenhLech = phim.thoiLuong - hienTai.thoiLuong;
         if (chenhLech != 0) capNhatLichChieu(phim.maPhim, chenhLech);
-        repository.sua(phim);
         return true;
     }
 
@@ -96,11 +89,7 @@ public class Phim {
                     "Phim còn suất chiếu đang diễn ra hoặc chưa diễn ra. Hãy vào Sửa, chọn trạng thái Ngừng chiếu rồi lưu để giữ lịch sử.");
         }
         if (!cacSuat.isEmpty()) throw loiLichSu();
-        try {
-            return repository.xoa(maPhim) == 1;
-        } catch (DataIntegrityViolationException e) {
-            throw loiLichSu();
-        }
+        return true;
     }
 
     public List<Phim> timKiemPhim(String tuKhoa, String theLoai, String gioiHanDoTuoi, TrangThaiPhim trangThai) {
